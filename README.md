@@ -1,7 +1,7 @@
 # Tech Challenge - FIAP Cloud Games - 10NETT - Grupo 30 - Fase 2
 
-![Build & Tests](https://github.com/FIAP-10NETT-Grupo-30/cloud-games-fase-2-catalog/actions/workflows/build-and-test.yml/badge.svg)
-[![Version](https://img.shields.io/github/v/tag/FIAP-10NETT-Grupo-30/cloud-games-fase-2-catalog?label=version&sort=semver)](https://github.com/FIAP-10NETT-Grupo-30/cloud-games-fase-2-catalog/tags)
+![Build & Tests](https://github.com/FIAP-10NETT-Grupo-30/cloud-games-fase-3-catalog/actions/workflows/build-and-test.yml/badge.svg)
+[![Version](https://img.shields.io/github/v/tag/FIAP-10NETT-Grupo-30/cloud-games-fase-3-catalog?label=version&sort=semver)](https://github.com/FIAP-10NETT-Grupo-30/cloud-games-fase-3-catalog/tags)
 
 ## Microsserviço de Catálogo (CatalogAPI)
 
@@ -12,9 +12,9 @@ Este repositório contém o **Microsserviço de Catálogo** da aplicação FIAP 
 ## Sumário 📝
 
 - Documentos
-  - [Instruções TC Fase 2 (Repositório de Orquestração)](https://github.com/FIAP-10NETT-Grupo-30/cloud-games-fase-2-orchestration/blob/main/docs/TC-NETT-FASE-2.md)
-  - [Processo de Colaboração (Repositório de Orquestração)](https://github.com/FIAP-10NETT-Grupo-30/cloud-games-fase-2-orchestration/blob/main/docs/PROCESSO-COLABORACAO.md)
-  - [Fluxos (Repositório de Orquestração)](https://github.com/FIAP-10NETT-Grupo-30/cloud-games-fase-2-orchestration/blob/main/docs/Fluxos/README.md)
+  - [Instruções TC Fase 2 (Repositório de Orquestração)](https://github.com/FIAP-10NETT-Grupo-30/cloud-games-fase-3-orchestration-aws/blob/main/docs/TC-NETT-FASE-2.md)
+  - [Processo de Colaboração (Repositório de Orquestração)](https://github.com/FIAP-10NETT-Grupo-30/cloud-games-fase-3-orchestration-aws/blob/main/docs/PROCESSO-COLABORACAO.md)
+  - [Fluxos (Repositório de Orquestração)](https://github.com/FIAP-10NETT-Grupo-30/cloud-games-fase-3-orchestration-aws/blob/main/docs/Fluxos/README.md)
   - [Kubernetes](./k8s/README.md)
 - [Sobre este Microsserviço](#sobre-este-microsservico)
   - [Responsabilidades](#responsabilidades)
@@ -23,7 +23,7 @@ Este repositório contém o **Microsserviço de Catálogo** da aplicação FIAP 
   - [Pré-requisitos](#pre-requisitos)
   - [Executando localmente com Docker Compose](#executando-localmente-com-docker-compose)
   - [Executando localmente com . NET](#executando-localmente-com-net)
-  - [Deploy no Kubernetes](#deploy-no-kubernetes)
+  - [Deploy local no Kubernetes (legado/suporte)](#deploy-local-no-kubernetes-legadosuporte)
 - [Estrutura de Pastas](#estrutura-de-pastas)
 - [Arquitetura do Projeto](#arquitetura-do-projeto)
 - [Variáveis de Ambiente](#variaveis-de-ambiente)
@@ -56,18 +56,18 @@ O **Microsserviço de Catálogo** é responsável por:
 sequenceDiagram
     participant User
     participant CatalogAPI
-    participant RabbitMQ
+    participant Broker
     participant PaymentsAPI
 
     User->>CatalogAPI: POST /api/Orders (Criar Pedido)
     CatalogAPI->>CatalogAPI: Validar Carrinho e Jogos
     CatalogAPI->>CatalogAPI: Criar Order
     CatalogAPI->>CatalogAPI: Limpar Carrinho
-    CatalogAPI->>RabbitMQ: Send InitiatePaymentCommand
+    CatalogAPI->>Broker: Publish Event/Command InitiatePaymentCommand
     CatalogAPI-->>User: 201 Created (OrderId)
-    RabbitMQ->>PaymentsAPI: Consume InitiatePaymentCommand
+    Broker->>PaymentsAPI: Consume Message InitiatePaymentCommand
     PaymentsAPI->>PaymentsAPI: Gerar Link de Pagamento
-    PaymentsAPI->>RabbitMQ: Publish PaymentLinkGeneratedEvent
+    PaymentsAPI->>Broker: Publish Event PaymentLinkGeneratedEvent
 ```
 
 **Comando Enviado:**
@@ -80,11 +80,11 @@ sequenceDiagram
 ```mermaid
 sequenceDiagram
     participant PaymentsAPI
-    participant RabbitMQ
+    participant Broker
     participant CatalogAPI
 
-    PaymentsAPI->>RabbitMQ: Publish PaymentLinkGeneratedEvent
-    RabbitMQ->>CatalogAPI: Consume PaymentLinkGeneratedEvent
+    PaymentsAPI->>Broker: Publish Event PaymentLinkGeneratedEvent
+    Broker->>CatalogAPI: Consume Message PaymentLinkGeneratedEvent
     CatalogAPI->>CatalogAPI: Atualizar Order com TransactionId
 ```
 
@@ -99,11 +99,11 @@ sequenceDiagram
 ```mermaid
 sequenceDiagram
     participant PaymentsAPI
-    participant RabbitMQ
+    participant Broker
     participant CatalogAPI
 
-    PaymentsAPI->>RabbitMQ: Publish PaymentSucceededEvent
-    RabbitMQ->>CatalogAPI: Consume PaymentSucceededEvent
+    PaymentsAPI->>Broker: Publish Event PaymentSucceededEvent
+    Broker->>CatalogAPI: Consume Message PaymentSucceededEvent
     CatalogAPI->>CatalogAPI: Marcar Pedido como Pago
     CatalogAPI->>CatalogAPI: Adicionar Jogos à Biblioteca
 ```
@@ -119,11 +119,11 @@ sequenceDiagram
 ```mermaid
 sequenceDiagram
     participant PaymentsAPI
-    participant RabbitMQ
+    participant Broker
     participant CatalogAPI
 
-    PaymentsAPI->>RabbitMQ: Publish PaymentFailedEvent
-    RabbitMQ->>CatalogAPI: Consume PaymentFailedEvent
+    PaymentsAPI->>Broker: Publish Event PaymentFailedEvent
+    Broker->>CatalogAPI: Consume Message PaymentFailedEvent
     CatalogAPI->>CatalogAPI: Cancelar Pedido
 ```
 
@@ -139,18 +139,18 @@ sequenceDiagram
 sequenceDiagram
     participant User
     participant CatalogAPI
-    participant RabbitMQ
+    participant Broker
     participant PaymentsAPI
 
     User->>CatalogAPI: POST /api/Orders/{id}/refund
     CatalogAPI->>CatalogAPI: Validar Pedido e Permissões
     CatalogAPI->>CatalogAPI: Marcar como RefundRequested
-    CatalogAPI->>RabbitMQ: Send RefundPaymentCommand
+    CatalogAPI->>Broker: Publish Event/Command RefundPaymentCommand
     CatalogAPI-->>User: 202 Accepted
-    RabbitMQ->>PaymentsAPI: Consume RefundPaymentCommand
+    Broker->>PaymentsAPI: Consume Message RefundPaymentCommand
     PaymentsAPI->>PaymentsAPI: Processar Estorno
-    PaymentsAPI->>RabbitMQ: Publish PaymentRefundedEvent
-    RabbitMQ->>CatalogAPI: Consume PaymentRefundedEvent
+    PaymentsAPI->>Broker: Publish Event PaymentRefundedEvent
+    Broker->>CatalogAPI: Consume Message PaymentRefundedEvent
     CatalogAPI->>CatalogAPI: Marcar Pedido como Refunded
     CatalogAPI->>CatalogAPI: Remover Jogos da Biblioteca
 ```
@@ -171,11 +171,11 @@ sequenceDiagram
 ```mermaid
 sequenceDiagram
     participant PaymentsAPI
-    participant RabbitMQ
+    participant Broker
     participant CatalogAPI
 
-    PaymentsAPI->>RabbitMQ: Publish PaymentRefundFailedEvent
-    RabbitMQ->>CatalogAPI: Consume PaymentRefundFailedEvent
+    PaymentsAPI->>Broker: Publish Event PaymentRefundFailedEvent
+    Broker->>CatalogAPI: Consume Message PaymentRefundFailedEvent
     CatalogAPI->>CatalogAPI: Registrar Falha no Estorno
 ```
 
@@ -213,9 +213,11 @@ sequenceDiagram
 <a id="executando-localmente-com-docker-compose"></a>
 ### Executando localmente com Docker Compose ⚡
 
-**A forma recomendada de executar a aplicação completa é através do [Repositório de Orquestração](https://github.com/FIAP-10NETT-Grupo-30/cloud-games-fase-2-orchestration)**, que contém todos os docker-compose files e scripts necessários. 
+Para desenvolvimento local, a execução da aplicação completa pode ser feita via [Repositório de Orquestração](https://github.com/FIAP-10NETT-Grupo-30/cloud-games-fase-3-orchestration-aws), que contém os docker-compose files e scripts necessários.
 
-Consulte o [guia de execução com Docker Compose](https://github.com/FIAP-10NETT-Grupo-30/cloud-games-fase-2-orchestration/blob/main/docs/Compose/README.md) no repositório de orquestração. 
+No ambiente AWS, o padrão atual do projeto utiliza ECS/Fargate com infraestrutura provisionada por Terraform.
+
+Consulte o [guia de execução com Docker Compose](https://github.com/FIAP-10NETT-Grupo-30/cloud-games-fase-3-orchestration-aws/blob/main/docs/Compose/README.md) no repositório de orquestração. 
 
 <a id="executando-localmente-com-net"></a>
 ### Executando localmente com . NET 🔧
@@ -224,8 +226,8 @@ Para desenvolvimento local sem Docker:
 
 1. Clone o repositório: 
    ```bash
-   git clone https://github.com/FIAP-10NETT-Grupo-30/cloud-games-fase-2-catalog.git
-   cd cloud-games-fase-2-catalog
+   git clone https://github.com/FIAP-10NETT-Grupo-30/cloud-games-fase-3-catalog.git
+   cd cloud-games-fase-3-catalog
    ```
 
 2. Restaurar as ferramentas do . NET:
@@ -250,13 +252,13 @@ Para desenvolvimento local sem Docker:
 
 4. Garantir que a infraestrutura esteja rodando:
    ```bash
-   cd ../../cloud-games-fase-2-orchestration
+   cd ../../cloud-games-fase-3-orchestration-aws
    docker-compose -f docker-compose.infra.yaml up -d
    ```
 
 5. Aplicar as migrações do banco de dados: 
    ```bash
-   cd ../cloud-games-fase-2-catalog
+   cd ../cloud-games-fase-3-catalog
    dotnet ef database update --project src/Fiap.CloudGames.Infrastructure --startup-project src/Fiap.CloudGames.API --context AppDbContext
    ```
 
@@ -270,10 +272,10 @@ Para desenvolvimento local sem Docker:
    http://localhost:5214/swagger
    ```
 
-<a id="deploy-no-kubernetes"></a>
-### Deploy no Kubernetes ☸️
+<a id="deploy-local-no-kubernetes-legadosuporte"></a>
+### Deploy local no Kubernetes (legado/suporte) ☸️
 
-Consulte a [documentação de Kubernetes](./k8s/README.md) para instruções detalhadas. 
+Consulte a [documentação de Kubernetes](./k8s/README.md) para instruções detalhadas de execução local/legado.
 
 Resumo dos comandos: 
 
@@ -397,7 +399,7 @@ http://localhost:30081/swagger/index.html
 ├── .gitattributes
 ├── .gitignore
 ├── Dockerfile
-├── cloud-games-fase-2-catalog.sln
+├── cloud-games-fase-3-catalog.sln
 ├── global.json
 └── README.md
 ```
@@ -414,18 +416,19 @@ Este microsserviço segue uma **arquitetura em camadas** (Clean Architecture / O
 - **API (Fiap.CloudGames.API)**: Controllers REST, configuração de pipeline HTTP, Swagger e autenticação JWT
 - **Application (Fiap.CloudGames.Application)**: Serviços de aplicação, casos de uso, DTOs, consumers e comandos
 - **Domain (Fiap.CloudGames.Domain)**: Entidades, value objects, enums e interfaces (contratos)
-- **Infrastructure (Fiap.CloudGames.Infrastructure)**: Implementações concretas de persistência (EF Core) e mensageria (RabbitMQ/MassTransit)
+- **Infrastructure (Fiap.CloudGames.Infrastructure)**: Implementações concretas de persistência (EF Core) e mensageria (implementação atual: RabbitMQ/MassTransit; padrão arquitetural AWS: SQS)
 
 ### Tecnologias Utilizadas
 
 - **Framework**: .NET 8
+- **Infraestrutura alvo**: AWS (ECS/Fargate, SQS, Lambda, CloudWatch, ECR, Terraform)
 - **Banco de Dados**: SQL Server com Entity Framework Core
-- **Mensageria**: RabbitMQ com MassTransit
+- **Mensageria**: implementação atual deste serviço com RabbitMQ + MassTransit; padrão arquitetural atual em AWS com Amazon SQS
 - **Autenticação**: JWT (JSON Web Tokens)
 - **Logging**: Serilog com sink para Grafana Loki
 - **Documentação**: Swagger/OpenAPI
 - **Containerização**: Docker (multi-stage build)
-- **Orquestração**: Kubernetes
+- **Orquestração**: Kubernetes (suporte local/legado) e ECS/Fargate (padrão AWS)
 
 ### Diagrama de Dependências
 
@@ -438,7 +441,7 @@ graph TD
     
     D --> C
     D --> E[SQL Server]
-    D --> F[RabbitMQ]
+    D --> F[Message Broker (SQS - padrao AWS)]
     D --> G[Loki]
     
     B --> H[Payments Commands Queue]
@@ -450,7 +453,7 @@ graph TD
 
 - `Microsoft.EntityFrameworkCore.SqlServer` - Provedor SQL Server para EF Core
 - `Microsoft.AspNetCore.Authentication.JwtBearer` - Autenticação JWT
-- `MassTransit.RabbitMQ` - Mensageria com RabbitMQ
+- `MassTransit.RabbitMQ` - Mensageria da implementação atual deste microsserviço
 - `Swashbuckle.AspNetCore` - Geração de documentação Swagger
 - `Serilog.AspNetCore` - Logging estruturado
 - `Serilog.Sinks.Grafana.Loki` - Sink do Serilog para Loki
@@ -464,7 +467,7 @@ graph TD
 
 ### Configurações Sensíveis (Secrets)
 
-Estas variáveis devem ser configuradas via **User Secrets** (desenvolvimento local) ou **Kubernetes Secrets** (produção/cluster):
+Estas variáveis devem ser configuradas via **User Secrets** (desenvolvimento local) e, em ambiente AWS, por mecanismo equivalente de gestão de segredos:
 
 | Variável | Descrição | Exemplo |
 |----------|-----------|---------|
@@ -476,7 +479,7 @@ Estas variáveis devem ser configuradas via **User Secrets** (desenvolvimento lo
 
 ### Configurações Não Sensíveis (ConfigMaps)
 
-Estas variáveis podem ser configuradas via **appsettings.json** (desenvolvimento) ou **Kubernetes ConfigMaps** (cluster):
+Estas variáveis podem ser configuradas via **appsettings.json** (desenvolvimento local) ou mecanismo equivalente de configuração em ambiente AWS:
 
 | Variável | Descrição | Valor Padrão |
 |----------|-----------|--------------|
@@ -626,7 +629,7 @@ Estas variáveis podem ser configuradas via **appsettings.json** (desenvolviment
 
 ## Repositórios Relacionados 🔗
 
-- **[Orquestração](https://github.com/FIAP-10NETT-Grupo-30/cloud-games-fase-2-orchestration)**: Docker Compose e Kubernetes para toda a infraestrutura
-- **[Usuários](https://github.com/FIAP-10NETT-Grupo-30/cloud-games-fase-2-users)**: Microsserviço de autenticação e autorização
-- **[Pagamentos](https://github.com/FIAP-10NETT-Grupo-30/cloud-games-fase-2-payments)**: Microsserviço de processamento de pagamentos
-- **[Notificações](https://github.com/FIAP-10NETT-Grupo-30/cloud-games-fase-2-notifications)**: Microsserviço de envio de notificações
+- **[Orquestração](https://github.com/FIAP-10NETT-Grupo-30/cloud-games-fase-3-orchestration-aws)**: Docker Compose/Kubernetes para desenvolvimento local e AWS (ECS/Fargate + Terraform) como padrão de produção
+- **[Usuários](https://github.com/FIAP-10NETT-Grupo-30/cloud-games-fase-3-users)**: Microsserviço de autenticação e autorização
+- **[Pagamentos](https://github.com/FIAP-10NETT-Grupo-30/cloud-games-fase-3-payments)**: Microsserviço de processamento de pagamentos
+- **[Notificações](https://github.com/FIAP-10NETT-Grupo-30/cloud-games-fase-3-notifications)**: Microsserviço de envio de notificações
