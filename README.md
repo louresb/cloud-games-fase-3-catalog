@@ -1,4 +1,4 @@
-# Tech Challenge - FIAP Cloud Games - 10NETT - Grupo 30 - Fase 2
+# Tech Challenge - FIAP Cloud Games - 10NETT - Grupo 30 - Fase 3
 
 ![Build & Tests](https://github.com/FIAP-10NETT-Grupo-30/cloud-games-fase-3-catalog/actions/workflows/build-and-test.yml/badge.svg)
 [![Version](https://img.shields.io/github/v/tag/FIAP-10NETT-Grupo-30/cloud-games-fase-3-catalog?label=version&sort=semver)](https://github.com/FIAP-10NETT-Grupo-30/cloud-games-fase-3-catalog/tags)
