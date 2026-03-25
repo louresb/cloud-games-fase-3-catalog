@@ -1,4 +1,4 @@
-# Tech Challenge - FIAP Cloud Games - 10NETT - Grupo 30 - Fase 3
+# Tech Challenge - FIAP Cloud Games - 10NETT - Grupo 29 - Fase 3
 
 ## Microsserviço de Catálogo (CatalogAPI)
 
